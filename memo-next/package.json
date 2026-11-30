@@ -1,0 +1,26 @@
+{
+  "name": "harass-memo",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -H 127.0.0.1 -p 3100",
+    "build": "next build",
+    "start": "next start -H 127.0.0.1 -p 3100",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "dev:lan": "next dev -H 0.0.0.0 -p 3100 --experimental-https"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^3.8.1",
+    "next": "15.5.9",
+    "react": "19.1.0",
+    "react-dom": "19.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.10.2",
+    "@types/react": "19.1.2",
+    "@types/react-dom": "19.1.2",
+    "typescript": "5.7.2",
+    "vitest": "2.1.8"
+  }
+}

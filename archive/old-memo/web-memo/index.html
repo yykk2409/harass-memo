@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>会議メモ</title>
+<link rel="stylesheet" href="memo.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>会議メモ</h1>
+    <span id="who" class="badge none">?</span>
+    <span id="state" class="pill">接続中…</span>
+  </header>
+
+  <section id="setup" class="card">
+    <h2>準備</h2>
+    <p class="muted">2台をそれぞれの話者の手元に置きます。音量の差で、どちらの端末の持ち主が話したかを分けます。端末は動かさないでください。</p>
+    <div class="row"><button id="mic" class="primary">マイクを使う</button><span id="micmsg" class="muted"></span></div>
+    <div style="margin-top:10px">
+      <div class="row"><span class="badge A">A</span><span class="dot" id="dotA"></span><div class="meter"><i id="meterA"></i></div>
+        <button class="calbtn" data-who="A">Aの声で調整</button></div>
+      <div class="row" style="margin-top:6px"><span class="badge B">B</span><span class="dot" id="dotB"></span><div class="meter"><i id="meterB"></i></div>
+        <button class="calbtn" data-who="B">Bの声で調整</button></div>
+      <div id="calnote" class="muted" style="margin-top:4px"></div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <label>自分の役割
+        <select id="role"><option value="">指定しない</option><option>上司</option><option>部下</option><option>同僚</option></select>
+      </label>
+    </div>
+    <label class="row" style="margin-top:10px"><input type="checkbox" id="consent"><span id="consenttext">この会議の音声を録音・文字起こしすることに同意します</span></label>
+    <div class="row" style="margin-top:10px"><button id="start" class="primary" disabled>会議を始める</button><span id="startmsg" class="warn"></span></div>
+  </section>
+
+  <section id="live" class="card hidden">
+    <div class="row" style="justify-content:space-between">
+      <h2>記録中 <span id="elapsed" class="time"></span></h2>
+      <div class="row"><label class="muted"><input type="checkbox" id="hide"> 文字を隠す</label><button id="stop" class="danger">終了</button></div>
+    </div>
+    <p class="muted">この画面にはAIの判定は出ません。終了したあとに表示します。</p>
+    <ul id="memo"></ul>
+    <div class="row" style="margin-top:10px"><input type="text" id="note" placeholder="メモを書く（Enterで追加）" maxlength="500"><button id="addnote">追加</button></div>
+  </section>
+
+  <section id="judging" class="card hidden"><h2>文字を整理して、判定しています…</h2><p class="muted">ローカルのLLMで処理しています。少し時間がかかります。</p></section>
+
+  <section id="done" class="card hidden">
+    <h2>会議のメモ</h2>
+    <div id="resultmsg"></div>
+    <div class="notice">AIの段階は、発言を見返す候補を選ぶための目安で、パワハラかどうかの判定ではありません。業務上の指導は、強い言い方でも段階0〜1になることがあります。あなたの受け止めが先で、AIの表示で変わるものではありません。</div>
+    <label class="muted"><input type="checkbox" id="onlycand"> 見返す候補だけ表示</label>
+    <ul id="result"></ul>
+    <div class="row" style="margin-top:10px"><button id="rejudge">もう一度判定する</button><button id="again" class="primary">新しい会議</button></div>
+  </section>
+</main>
+<script src="memo.js"></script>
+</body>
+</html>

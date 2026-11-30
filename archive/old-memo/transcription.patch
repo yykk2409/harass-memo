@@ -1,0 +1,22 @@
+diff --git a/server/transcription.py b/server/transcription.py
+index 2f4c115..e496baa 100644
+--- a/server/transcription.py
++++ b/server/transcription.py
+@@ -57,6 +57,17 @@ class WhisperTranscriber:
+         )
+         return [Word(w.start, w.end, w.word) for s in segments for w in (s.words or [])]
+ 
++    def transcribe_array(self, audio) -> str:
++        """Text of one short utterance (float32, 16 kHz mono). The memo app cuts utterances itself."""
++        segments, _info = self._load().transcribe(
++            audio,
++            language=self._language,
++            vad_filter=True,
++            beam_size=5,
++            condition_on_previous_text=False,
++        )
++        return "".join(s.text for s in segments).strip()
++
+ 
+ def load_wav_16k_mono(wav_path: Path):
+     """Read the int16 mono 16 kHz WAV written by audio_capture as float32 in [-1, 1]."""

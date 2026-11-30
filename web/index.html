@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>harass-buster 運営</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>harass-buster <small>運営画面</small></h1>
+    <nav class="row">
+      <a href="me.html?person=A" class="hint">Aさんの画面</a>
+      <a href="me.html?person=B" class="hint">Bさんの画面</a>
+      <a href="debug.html" class="hint">端末デバッグ</a>
+      <span id="conn" class="pill off">server: 未接続</span>
+    </nav>
+  </header>
+
+  <main>
+    <section class="panel" id="demo-banner" hidden>
+      <p><b>デモモード</b>: 本人画面はトークンなしで開け、同意のチェックは入った状態で始まります。模擬データ・模擬面談専用です。</p>
+    </section>
+
+    <section class="panel note-panel">
+      <p class="hint">この画面には、どちらの<b>身体のデータ・AIの結果・本人の評価も表示しません</b>。それぞれの記録は、本人が自分のトークンで「Aさんの画面」「Bさんの画面」を開いて見ます。
+        トークンはサーバーを起動したターミナルに表示されます（`.env` の <code>HARASS_BUSTER_TOKEN_A</code> / <code>_B</code> で固定もできる）。本人にだけ渡してください。</p>
+    </section>
+
+    <section class="panel">
+      <h2>端末</h2>
+      <div class="devices">
+        <div class="device" id="dev-A"></div>
+        <div class="device" id="dev-B"></div>
+      </div>
+      <p class="hint">接続と受信の状態だけを表示する。接触判定・欠損率はPC側の暫定ルール（実機で未検証）。</p>
+    </section>
+
+    <section class="panel">
+      <h2>セッション</h2>
+      <div id="session-idle">
+        <label>セッションID（空欄で自動） <input id="sid" maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9_-]*"></label>
+        <label><input type="checkbox" id="rec-audio" checked> PCマイクで録音する</label>
+        <label class="consent"><input type="checkbox" id="consent"> 参加者A・B双方が録音・計測の内容と保存期間に同意済み</label>
+        <button id="start" disabled>開始</button>
+      </div>
+      <div id="session-active" hidden>
+        <p><b id="active-id"></b> 記録中 <span id="elapsed"></span> <span id="rec-badge" class="pill rec" hidden>● REC</span></p>
+        <p class="hint">開始後、センサーを着けて<b>2人とも黙って安静に</b>1〜3分過ごし、「安静の記録を終える」を押してから会話を始める。この区間が各人の「普段」の基準になる（押さなければ会話全体が基準。5分を過ぎると押せない）。<br>センサーは面談の最後まで着けたままにする。外れていた区間は解析から除くが、その間の反応は分からない。</p>
+        <button id="baseline-end" class="ghost">安静の記録を終える（ここから会話）</button>
+        <button id="stop" class="danger">停止</button>
+      </div>
+      <p id="session-msg" class="msg"></p>
+    </section>
+
+    <section class="panel">
+      <div class="row">
+        <h2>解析</h2>
+        <select id="session-list"><option value="">セッションを選択</option></select>
+        <button id="refresh" class="ghost">更新</button>
+      </div>
+      <div id="review" hidden>
+        <p id="review-meta" class="hint"></p>
+        <div class="row">
+          <button id="analyze">まとめて解析</button>
+          <label><input type="checkbox" id="use-ai"> AI判定にGeminiを使う（文字起こしの<b>テキストをGoogleに送信</b>）</label>
+          <span id="job" class="hint"></span>
+        </div>
+        <p class="hint">「まとめて解析」は、文字起こし → 話者分離 → 生体との統合を行い、チェックしたときだけGeminiでの判定と統合まで続ける。Geminiは架空・同意済みのデータでのみ使用。結果は各自の画面に出る。</p>
+        <details class="hint">
+          <summary>個別に実行・話者の修正</summary>
+          <div class="row">
+            <button id="transcribe" class="ghost">① 文字起こし＋話者分離（ローカル）</button>
+            <button id="swap" class="ghost">A/B入れ替え</button>
+            <button id="classify" class="ghost">② AI判定（Gemini）＋生体と統合</button>
+          </div>
+          <p>話者は自動推定。違っていたら下の一覧で直し、②だけをやり直す（AIはA=上司役として判定する）。話者を直した後は②で統合し直さないと、各自の画面の対応付けが古いままになる。</p>
+          <audio id="audio" controls preload="metadata"></audio>
+          <ol id="transcript"></ol>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <script src="common.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

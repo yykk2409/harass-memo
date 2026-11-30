@@ -1,0 +1,19 @@
+# real recordings, physiology and self-reports never go to git (PROJECT_SPEC §6.4, §10)
+data/
+*.wav
+*.jsonl
+.env
+.env.*
+!.env.example
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.coverage
+.ruff_cache/
+models/
+# docs/ はローカルのみ（実名入りのレポートなどを含むため）。ただし rubric_v1.md は
+# server/analysis/classifier.py が実行時に読むので、リポジトリに残す
+docs/*
+!docs/rubric_v1.md
