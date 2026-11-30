@@ -28,7 +28,7 @@ const CATEGORY: Record<string, string> = {
 
 /**
  * 面談と同時に計測した GSR・心拍から、本人(あなた)の体に反応のあった場面を出す。
- * 任意で、会話の「文字だけ」を外部のAI(Gemini)に送り、発言の段階(0〜3)の目安を付ける。
+ * 任意で、会話の「文字だけ」を、このPCのローカルLLM(exo)に渡し、発言の段階(0〜3)の目安を付ける。外部には送らない。
  * 計測・反応の見つけ方・AIの基準は、harass-buster のまま。ここは、あなた(A)の分だけを表示する。
  * どれも手がかりで、快・不快や、ハラスメントかどうかは、判断しない。
  */
@@ -128,21 +128,21 @@ export function SensorScenes({ sessionId }: { sessionId: string }) {
         </>
       )}
 
-      {/* AIによる発言の段階づけ。外部(Google)に文字だけ送る。毎回の明示的な同意が要る */}
+      {/* AIによる発言の段階づけ。このPCのexoに文字だけ渡す（外部には送らない）。毎回の明示的な同意が要る */}
       <h2>AIによる発言の目安（任意）</h2>
       {me.ai ? (
         <p className="dim" style={{ margin: "0 4px 6px" }}>AIの目安を付けました（{me.ai.engine}）。段階0〜3は、発言の文字だけを基準（rubric v1）に照らした目安です。</p>
       ) : !panel ? (
         <>
-          <p className="dim" style={{ margin: "0 4px 10px" }}>会話の<b>文字だけ</b>を、外部のAI（Gemini）に送って、発言ごとの段階（0〜3）の目安を付けます。音声と、体の反応は送りません。</p>
+          <p className="dim" style={{ margin: "0 4px 10px" }}>会話の<b>文字だけ</b>を、このPCのローカルLLM（exo）に渡して、発言ごとの段階（0〜3）の目安を付けます。外部には送りません。音声と、体の反応は渡しません。</p>
           <button type="button" onClick={() => setPanel(true)}>AIの目安を付ける…</button>
         </>
       ) : (
         <div className="card">
-          <p style={{ marginTop: 0, fontWeight: 700 }}>文字を外部（Google）に送ります</p>
+          <p style={{ marginTop: 0, fontWeight: 700 }}>文字を、このPCのローカルLLM（exo）に渡します</p>
           <ul className="dim" style={{ margin: "0 0 12px", paddingLeft: 18 }}>
-            <li>送るのは、会話の<b>文字だけ</b>（誰の発言かの印つき）。音声・体の反応は送りません</li>
-            <li>Gemini の無料枠では、入力が Google のサービス改善に使われることがあります</li>
+            <li>渡すのは、会話の<b>文字だけ</b>（誰の発言かの印つき）。音声・体の反応は渡しません</li>
+            <li>外部のサービスには送りません（接続先は自分のPCだけ）</li>
             <li>架空の会話、または、参加者全員が同意した会話に限ります</li>
           </ul>
           <label style={{ marginTop: 0 }}>相手との関係（AIが立場の違いを読む手がかり）</label>
@@ -151,11 +151,11 @@ export function SensorScenes({ sessionId }: { sessionId: string }) {
           </select>
           <label className="check">
             <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-            <span>上の内容を確認し、この会話の文字を外部に送ることに同意します（毎回確認します）</span>
+            <span>上の内容を確認し、この会話の文字をAIで読むことに同意します（毎回確認します）</span>
           </label>
           {aiErr && <p className="note" style={{ marginTop: 12 }}>{aiErr}</p>}
           <div className="row" style={{ marginTop: 14 }}>
-            <button type="button" className="primary" disabled={!consent || job === "running"} onClick={runAi}>{job === "running" ? "AIが読んでいます…" : "送って、目安を付ける"}</button>
+            <button type="button" className="primary" disabled={!consent || job === "running"} onClick={runAi}>{job === "running" ? "AIが読んでいます…" : "目安を付ける"}</button>
             <button type="button" disabled={job === "running"} onClick={() => { setPanel(false); setConsent(false); setAiErr(""); }}>やめる</button>
           </div>
         </div>

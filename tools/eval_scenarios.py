@@ -1,7 +1,7 @@
 """Run the analysis pipeline on scenario sessions and compare with scenario_truth.json.
 
     python -m tools.eval_scenarios                       # all sessions that have scenario_truth.json
-    python -m tools.eval_scenarios --classify --repeat 3 # also ask Gemini, 3 times (consistency)
+    python -m tools.eval_scenarios --classify --repeat 3 # also ask the local LLM (exo), 3 times (consistency)
 
 Truth lines are matched to utterances by time overlap. Reports speaker accuracy,
 how starred lines were transcribed, loudness/overlap flags and candidate precision/recall.
@@ -14,7 +14,7 @@ import difflib
 import json
 from pathlib import Path
 
-from server.analysis.classifier import CANDIDATE_LEVEL, GeminiClassifier
+from server.analysis.classifier import CANDIDATE_LEVEL, LocalLLMClassifier
 from server.analysis.diarization import SherpaDiarizer, models_present
 from server.analysis.pipeline import classify_session, transcribe_session
 from server.main import DEFAULT_DATA_DIR, ROOT, load_env_file
@@ -103,7 +103,7 @@ def main() -> None:
     parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR)
     parser.add_argument("--sessions", nargs="*")
     parser.add_argument("--skip-transcribe", action="store_true", help="reuse existing transcript.json")
-    parser.add_argument("--classify", action="store_true", help="send transcripts to Gemini")
+    parser.add_argument("--classify", action="store_true", help="classify transcripts with the local LLM (exo)")
     parser.add_argument("--repeat", type=int, default=1)
     args = parser.parse_args()
     load_env_file(ROOT / ".env")
@@ -111,7 +111,7 @@ def main() -> None:
     ids = args.sessions or sorted(p.name for p in args.data_dir.iterdir() if (p / "scenario_truth.json").exists())
     transcriber = WhisperTranscriber()
     diarizer = SherpaDiarizer() if models_present() else None
-    classifier = GeminiClassifier() if args.classify else None
+    classifier = LocalLLMClassifier() if args.classify else None
     results = []
     for sid in ids:
         store = open_existing(args.data_dir, sid)

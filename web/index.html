@@ -63,16 +63,16 @@
         <p id="review-meta" class="hint"></p>
         <div class="row">
           <button id="analyze">まとめて解析</button>
-          <label><input type="checkbox" id="use-ai"> AI判定にGeminiを使う（文字起こしの<b>テキストをGoogleに送信</b>）</label>
+          <label><input type="checkbox" id="use-ai"> AI判定を行う（文字起こしのテキストを、<b>このPCのローカルLLM（exo）</b>で読む。外部には送らない）</label>
           <span id="job" class="hint"></span>
         </div>
-        <p class="hint">「まとめて解析」は、文字起こし → 話者分離 → 生体との統合を行い、チェックしたときだけGeminiでの判定と統合まで続ける。Geminiは架空・同意済みのデータでのみ使用。結果は各自の画面に出る。</p>
+        <p class="hint">「まとめて解析」は、文字起こし → 話者分離 → 生体との統合を行い、チェックしたときだけローカルLLM（exo）での判定と統合まで続ける。結果は各自の画面に出る。</p>
         <details class="hint">
           <summary>個別に実行・話者の修正</summary>
           <div class="row">
             <button id="transcribe" class="ghost">① 文字起こし＋話者分離（ローカル）</button>
             <button id="swap" class="ghost">A/B入れ替え</button>
-            <button id="classify" class="ghost">② AI判定（Gemini）＋生体と統合</button>
+            <button id="classify" class="ghost">② AI判定（ローカルLLM）＋生体と統合</button>
           </div>
           <p>話者は自動推定。違っていたら下の一覧で直し、②だけをやり直す（AIはA=上司役として判定する）。話者を直した後は②で統合し直さないと、各自の画面の対応付けが古いままになる。</p>
           <audio id="audio" controls preload="metadata"></audio>

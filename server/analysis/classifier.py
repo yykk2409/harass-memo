@@ -1,7 +1,7 @@
 """Utterance classification against docs/rubric_v1.md.
 
-GeminiClassifier sends transcript TEXT (not audio) to Google. Only use it with
-fictional/consented data; Gemini's free tier may use inputs to improve Google products.
+LocalLLMClassifier sends the transcript TEXT only to an LLM on this PC (exo, OpenAI-compatible API).
+Addresses other than localhost are refused, so nothing leaves the PC.
 """
 
 from __future__ import annotations
@@ -9,8 +9,10 @@ from __future__ import annotations
 import json
 import logging
 import os
-import time
+import urllib.error
+import urllib.request
 from pathlib import Path
+from urllib.parse import urlparse
 from typing import Literal, Protocol
 
 from pydantic import BaseModel, Field
@@ -21,10 +23,16 @@ ROOT = Path(__file__).resolve().parents[2]
 RUBRIC_PATH = ROOT / "docs" / "rubric_v1.md"
 RUBRIC_VERSION = "v1"
 CANDIDATE_LEVEL = 2  # rubric_v1 "振り返り候補にする閾値"
-DEFAULT_GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.8-flash")
-RETRYABLE_STATUS = {429, 500, 503}  # free tier: rate limits and "high demand" are common
-MAX_ATTEMPTS = 5
-RETRY_BASE_S = 4
+# same settings as memo-next (LLM_URL / LLM_MODEL), so one exo serves both
+DEFAULT_LLM_URL = "http://127.0.0.1:52415"
+DEFAULT_LLM_MODEL = "mlx-community/Qwen3.5-9B-4bit"
+LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
+LLM_BATCH = 24  # utterances per request
+LLM_CONTEXT = 4  # earlier utterances repeated so the model sees what came before
+LLM_TIMEOUT_S = 300
+JSON_SHAPE = (
+    '{"items": [{"segment_id": 0, "level": 0, "types": [], "quote": "", "reason": ""}]}'
+)
 
 TypeName = Literal[
     "mental_attack",
@@ -84,38 +92,83 @@ def build_prompt(segments: list[dict], roles: dict[str, str], rubric: str) -> st
     )
 
 
-class GeminiClassifier:
-    def __init__(self, api_key: str | None = None, model: str = DEFAULT_GEMINI_MODEL) -> None:
-        key = api_key or os.environ.get("GEMINI_API_KEY")
-        if not key:
-            raise RuntimeError("GEMINI_API_KEY is not set (put it in .env)")
-        from google import genai
+def resolve_llm_url(raw: str | None) -> str:
+    """Only this PC. Mirrors memo-next/src/lib/llm-guard.ts."""
+    url = (raw or "").strip() or DEFAULT_LLM_URL
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https"):
+        raise RuntimeError("LLM_URL は http(s) のみ")
+    if (parsed.hostname or "") not in LOOPBACK_HOSTS:
+        raise RuntimeError("LLM_URL は自分のPC（localhost）だけ指定できます")
+    return url.rstrip("/")
 
-        self._client = genai.Client(api_key=key)
-        self.model = model
-        self.name = f"gemini:{model}"
+
+def _json_object(text: str) -> str:
+    """The JSON object in a reply that may carry code fences or a sentence around it."""
+    start, end = text.find("{"), text.rfind("}")
+    return text[start : end + 1] if start >= 0 and end > start else "{}"
+
+
+class LocalLLMClassifier:
+    """The rubric classification on the local exo. Raises RuntimeError at once if exo is not reachable."""
+
+    def __init__(self, url: str | None = None, model: str | None = None, timeout_s: float = LLM_TIMEOUT_S) -> None:
+        self.url = resolve_llm_url(url if url is not None else os.environ.get("LLM_URL"))
+        self.model = model or os.environ.get("LLM_MODEL") or DEFAULT_LLM_MODEL
+        self.name = f"local:{self.model}"
+        self._timeout_s = timeout_s
+        try:
+            urllib.request.urlopen(self.url + "/v1/models", timeout=3).close()  # noqa: S310 - localhost only
+        except urllib.error.HTTPError:
+            pass  # it answers; the listing itself is not needed
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
+            raise RuntimeError(
+                f"ローカルLLM（exo, {self.url}）に接続できません。自分のPCでexoを起動し、モデルを読み込んでください"
+            ) from exc
 
     def classify(self, segments: list[dict], roles: dict[str, str]) -> Judgement:
-        from google.genai import errors, types
+        rubric = load_rubric()
+        items, seen = [], set()
+        for start in range(0, len(segments), LLM_BATCH):
+            batch = segments[max(0, start - LLM_CONTEXT) : start + LLM_BATCH]
+            wanted = {s["id"] for s in segments[start : start + LLM_BATCH]}
+            for item in self._judge(batch, roles, rubric).items:
+                if item.segment_id in wanted and item.segment_id not in seen:
+                    seen.add(item.segment_id)
+                    items.append(item)
+        return Judgement(items=items)
 
-        config = types.GenerateContentConfig(
-            temperature=0, response_mime_type="application/json", response_schema=Judgement
-        )
-        prompt = build_prompt(segments, roles, load_rubric())
-        for attempt in range(MAX_ATTEMPTS):
+    def _judge(self, batch: list[dict], roles: dict[str, str], rubric: str) -> Judgement:
+        prompt = build_prompt(batch, roles, rubric) + f"\n次の形のJSONだけを返してください（説明文は付けない）:\n{JSON_SHAPE}\n"
+        last: Exception | None = None
+        for _attempt in range(2):  # small models sometimes break the format; ask once more
+            text = self._chat(prompt)
             try:
-                response = self._client.models.generate_content(model=self.model, contents=prompt, config=config)
-                break
-            except errors.APIError as exc:
-                if exc.code not in RETRYABLE_STATUS or attempt == MAX_ATTEMPTS - 1:
-                    raise
-                wait = RETRY_BASE_S * 2**attempt
-                log.warning("gemini %s (attempt %d/%d), retrying in %ds", exc.code, attempt + 1, MAX_ATTEMPTS, wait)
-                time.sleep(wait)
-        parsed = response.parsed
-        if isinstance(parsed, Judgement):
-            return parsed
-        return Judgement.model_validate_json(response.text or "{}")
+                return Judgement.model_validate_json(_json_object(text))
+            except ValueError as exc:
+                last = exc
+                log.warning("local LLM reply did not match the format")
+        raise RuntimeError(f"ローカルLLMの返答が形式に合いませんでした: {last}")
+
+    def _chat(self, prompt: str) -> str:
+        body = {
+            "model": self.model,
+            "stream": False,
+            "temperature": 0,
+            "enable_thinking": False,
+            "messages": [{"role": "user", "content": prompt}],
+        }
+        req = urllib.request.Request(
+            self.url + "/v1/chat/completions",
+            data=json.dumps(body).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=self._timeout_s) as resp:  # noqa: S310 - localhost only
+                data = json.loads(resp.read().decode("utf-8"))
+        except (urllib.error.URLError, TimeoutError, ConnectionError, json.JSONDecodeError) as exc:
+            raise RuntimeError(f"ローカルLLM（exo）から答えを受け取れませんでした: {exc}") from exc
+        return ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
 
 
 class StaticClassifier:

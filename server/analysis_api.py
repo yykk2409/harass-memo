@@ -88,7 +88,7 @@ class ClassifyBody(BaseModel):
 
 class AnalyzeBody(BaseModel):
     use_ai: bool = Field(
-        default=False, description="Send the transcript text to Gemini. Only when the participants opted in."
+        default=False, description="Classify the transcript text with the local LLM (exo on this PC). Only when the participants opted in."
     )
 
 
@@ -171,7 +171,7 @@ class AnalysisService:
 
         @r.post("/analyze", status_code=202)
         async def analyze(session_id: str, body: AnalyzeBody) -> dict:
-            """One button: transcribe + diarize + fuse, then (opt-in) Gemini + fuse again."""
+            """One button: transcribe + diarize + fuse, then (opt-in) local LLM + fuse again."""
             store = self._store(session_id)
             if self._is_recording(session_id):
                 raise HTTPException(409, "stop the session before transcribing")

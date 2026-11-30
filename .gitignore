@@ -17,3 +17,5 @@ models/
 # server/analysis/classifier.py が実行時に読むので、リポジトリに残す
 docs/*
 !docs/rubric_v1.md
+# ESP32の設定(Wi-Fiのパスワードを含む)。config.example.h をコピーして使う
+firmware/presence_esp32/config.h

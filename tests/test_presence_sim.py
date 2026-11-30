@@ -1,9 +1,9 @@
-"""tools/presence_pi.py: 動きの送信(ローカルの簡易サーバーで確かめる)。"""
+"""tools/presence_sim.py: 動きの送信(ローカルの簡易サーバーで確かめる)。"""
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-from tools import presence_pi
+from tools import presence_sim
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -31,11 +31,11 @@ def test_simulate_sends_only_motion_flag():
     srv = _serve()
     try:
         url = f"http://127.0.0.1:{srv.server_port}/api/room/abc"
-        assert presence_pi.run_simulate(url, 3, 0) == 3
+        assert presence_sim.run_simulate(url, 3, 0) == 3
     finally:
         srv.shutdown()
     assert _Handler.bodies == [{"motion": True}] * 3
 
 
 def test_send_motion_reports_failure():
-    assert presence_pi.send_motion("http://127.0.0.1:1/x", timeout=0.5) is False
+    assert presence_sim.send_motion("http://127.0.0.1:1/x", timeout=0.5) is False

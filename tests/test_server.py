@@ -202,7 +202,7 @@ def test_classify_flags_candidates_and_swap_speakers(client):
 
 def test_classifier_unavailable_is_reported(tmp_path):
     def no_key():
-        raise RuntimeError("GEMINI_API_KEY is not set")
+        raise RuntimeError("ローカルLLM（exo）に接続できません")
 
     app = create_app(
         data_dir=tmp_path,
@@ -218,7 +218,7 @@ def test_classifier_unavailable_is_reported(tmp_path):
         wait_job(c, "k1", "transcribe")
         r = c.post("/api/sessions/k1/classify")
         assert r.status_code == 409
-        assert "GEMINI_API_KEY" in r.json()["detail"]
+        assert "exo" in r.json()["detail"]
 
 
 def test_transcribe_without_audio_is_refused(client):

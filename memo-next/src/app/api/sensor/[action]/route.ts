@@ -87,15 +87,15 @@ export async function POST(req: Request, { params }: Ctx) {
       return r.ok ? NextResponse.json({ ok: true }) : fail(`センサー側が止められませんでした (${r.status})`, 409);
     }
     if (action === "classify") {
-      // 会話の「文字だけ」を、外部のAI(Gemini)に送る。毎回、本人の明示的な同意があるときだけ
+      // 会話の「文字だけ」を、このPCのローカルLLM(exo)で読む（センサー側 server/ 経由）。毎回、本人の明示的な同意があるときだけ
       const body = (await req.json().catch(() => ({}))) as { session?: string; relation?: string; consent?: boolean };
-      if (body.consent !== true) return fail("文字を外部に送ることへの同意が確認できません", 400);
+      if (body.consent !== true) return fail("文字をAIで読むことへの同意が確認できません", 400);
       if (!body.session || !SESSION_ID.test(body.session)) return fail("bad request", 400);
       const rel = (["other_boss", "self_boss", "peer", "unknown"].includes(body.relation ?? "") ? body.relation : "unknown") as Relation;
       const r = await hb(`/api/sessions/${body.session}/classify`, { method: "POST", body: JSON.stringify({ roles: rolesFor(rel) }) });
       if (r.status === 409) {
         const t = await r.text();
-        return fail(t.includes("GEMINI_API_KEY") ? "AIの鍵（GEMINI_API_KEY）が未設定です。センサー側の .env に設定してください" : `AI分類を始められませんでした: ${t.slice(0, 120)}`, 409);
+        return fail(t.includes("exo") ? "ローカルLLM（exo）に接続できません。自分のPCでexoを起動し、モデルを読み込んでください" : `AI分類を始められませんでした: ${t.slice(0, 120)}`, 409);
       }
       return r.ok ? NextResponse.json({ state: "running" }) : fail(`AI分類を始められませんでした (${r.status})`);
     }

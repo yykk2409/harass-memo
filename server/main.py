@@ -27,7 +27,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import debug_feed
-from .analysis.classifier import Classifier, GeminiClassifier
+from .analysis.classifier import Classifier, LocalLLMClassifier
 from .analysis.diarization import SherpaDiarizer, models_present
 from .analysis.pipeline import Diarizer
 from .analysis_api import AnalysisService
@@ -161,7 +161,7 @@ def create_app(
         lambda sid: manager.active is not None and manager.active.session_id == sid,
         transcriber or WhisperTranscriber(),
         diarizer_factory or _default_diarizer_factory(),
-        classifier_factory or GeminiClassifier,
+        classifier_factory or LocalLLMClassifier,
     )
     app.include_router(analysis.router())
 
